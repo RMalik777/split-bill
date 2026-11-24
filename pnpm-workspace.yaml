@@ -15,12 +15,18 @@ permissions:
     skills: true
   "@tanstack/match-sorter-utils":
     skills: true
+  "@tanstack/react-db":
+    skills: true
   "@tanstack/react-router":
     skills: [react-router, router-query]
   "@tanstack/react-start":
     skills: [react-start]
   "@tanstack/react-table":
     skills: [getting-started, table-state]
+  ai:
+    skills: true
+  core-js-pure:
+    build: true
 skills:
   dirs:
     - .agents/skills

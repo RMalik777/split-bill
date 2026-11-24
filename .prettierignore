@@ -4,3 +4,4 @@ yarn.lock
 .agents
 .claude
 worker-configuration.d.ts
+routeTree.gen.ts

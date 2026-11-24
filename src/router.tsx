@@ -3,7 +3,7 @@ import { routeTree } from "./routeTree.gen";
 
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
-import { getContext } from "./integrations/tanstack-query/root-provider";
+import { getContext } from "#/lib/integrations/tanstack-query/root-provider";
 
 export function getRouter() {
 	const context = getContext();
