@@ -1,0 +1,27 @@
+allowBuilds:
+  esbuild: true
+  lightningcss: true
+  sharp: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - "@tanstack/query-core@5.108.4"
+  - "@tanstack/query-devtools@5.108.4"
+  - "@tanstack/react-query-devtools@5.108.4"
+  - "@tanstack/react-query@5.108.4"
+packages:
+  - .
+permissions:
+  "@tanstack/devtools-vite":
+    skills: true
+  "@tanstack/match-sorter-utils":
+    skills: true
+  "@tanstack/react-router":
+    skills: [react-router, router-query]
+  "@tanstack/react-start":
+    skills: [react-start]
+  "@tanstack/react-table":
+    skills: [getting-started, table-state]
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
