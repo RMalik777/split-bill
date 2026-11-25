@@ -1,8 +1,10 @@
 import { siGithub } from "simple-icons";
-
+import { cn } from "cn";
 import { GITHUB_URL } from "#/lib/const/app";
 
-const linkClass = "text-muted-foreground duration-150 ease-out hover:text-foreground hover:underline";
+const linkClass = cn(
+	"text-muted-foreground duration-150 ease-out hover:text-foreground hover:underline",
+);
 
 function GithubIcon(props: React.ComponentProps<"svg">) {
 	return (
@@ -15,9 +17,9 @@ function GithubIcon(props: React.ComponentProps<"svg">) {
 export function Footer() {
 	return (
 		<footer className="w-full border-t">
-			<div className="flex flex-col items-center justify-between gap-2 px-4 py-4 text-sm sm:h-14 sm:flex-row sm:py-0 sm:px-8">
+			<div className="flex flex-col items-center justify-between gap-2 px-4 py-4 text-sm sm:h-14 sm:flex-row sm:px-8 sm:py-0">
 				<div className="flex items-center gap-2">
-					<a href="https://raflimalik.com" target="_blank" rel="noreferrer" className={linkClass}>
+					<a href="https://raflimalik.com" target="_blank" className={linkClass}>
 						&copy; {new Date().getFullYear()} Rafli Malik
 					</a>
 					<span className="text-muted-foreground">·</span>
