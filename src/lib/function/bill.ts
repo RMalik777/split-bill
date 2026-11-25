@@ -1,0 +1,32 @@
+import { billCollection, itemCollection } from "#/lib/server/storage/table";
+import { formatDate } from "#/lib/function/format";
+
+export async function createBill(name?: string): Promise<string> {
+	await billCollection.preload();
+
+	const now = Date.now();
+	const id = crypto.randomUUID();
+	billCollection.insert({
+		id,
+		name: name?.trim() || `Bill ${formatDate(now)}`,
+		createdAt: now,
+	});
+
+	return id;
+}
+
+export function renameBill(billId: string, name: string) {
+	const trimmed = name.trim();
+	if (!trimmed) return;
+	billCollection.update(billId, (draft) => {
+		draft.name = trimmed;
+	});
+}
+
+export function deleteBill(billId: string) {
+	const itemIds = itemCollection.toArray
+		.filter((item) => item.billId === billId)
+		.map((item) => item.id);
+	if (itemIds.length) itemCollection.delete(itemIds);
+	billCollection.delete(billId);
+}

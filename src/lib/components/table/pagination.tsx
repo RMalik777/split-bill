@@ -5,6 +5,7 @@ import { Button } from "#/lib/components/ui/button";
 import {
 	Select,
 	SelectContent,
+	SelectGroup,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
@@ -18,9 +19,9 @@ interface DataTablePaginationProps<TData extends RowData> {
 
 export function DataTablePagination<TData extends RowData>({
 	table,
-}: DataTablePaginationProps<TData>) {
+}: Readonly<DataTablePaginationProps<TData>>) {
 	return (
-		<div className="flex items-center justify-between px-2">
+		<div className="flex w-full flex-col items-start justify-between px-2 sm:flex-row sm:items-center">
 			<div className="flex-1 text-sm text-muted-foreground">
 				{table.getFilteredSelectedRowModel().rows.length} of{" "}
 				{table.getFilteredRowModel().rows.length} row(s) selected.
@@ -38,11 +39,15 @@ export function DataTablePagination<TData extends RowData>({
 							<SelectValue placeholder={table.state.pagination.pageSize} />
 						</SelectTrigger>
 						<SelectContent side="top">
-							{[10, 20, 25, 30, 40, 50].map((pageSize) => (
-								<SelectItem key={pageSize} value={`${pageSize}`}>
-									{pageSize}
-								</SelectItem>
-							))}
+							<SelectGroup>
+								{[10, 20, 25, 30, 40, Math.max(50, table.getRowModel().rows.length)].map(
+									(pageSize) => (
+										<SelectItem key={pageSize} value={`${pageSize}`}>
+											{pageSize}
+										</SelectItem>
+									),
+								)}
+							</SelectGroup>
 						</SelectContent>
 					</Select>
 				</div>

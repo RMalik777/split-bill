@@ -9,50 +9,135 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as appRouteRouteImport } from './routes/(app)/route'
 import { Route as appIndexRouteImport } from './routes/(app)/index'
+import { Route as appBillBillIdRouteImport } from './routes/(app)/bill/$billId'
+import { Route as appHistoryIndexRouteImport } from './routes/(app)/history/index'
+import { Route as appSettingsIndexRouteImport } from './routes/(app)/settings/index'
 
-const appIndexRoute = appIndexRouteImport.update({
-  id: '/(app)/',
-  path: '/',
+const appRouteRoute = appRouteRouteImport.update({
+  id: '/(app)',
   getParentRoute: () => rootRouteImport,
+} as any)
+const appIndexRoute = appIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appBillBillIdRoute = appBillBillIdRouteImport.update({
+  id: '/bill/$billId',
+  path: '/bill/$billId',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appHistoryIndexRoute = appHistoryIndexRouteImport.update({
+  id: '/history/',
+  path: '/history/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appSettingsIndexRoute = appSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => appRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof appIndexRoute
+  '/bill/$billId': typeof appBillBillIdRoute
+  '/history/': typeof appHistoryIndexRoute
+  '/settings/': typeof appSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof appIndexRoute
+  '/bill/$billId': typeof appBillBillIdRoute
+  '/history': typeof appHistoryIndexRoute
+  '/settings': typeof appSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/(app)': typeof appRouteRouteWithChildren
   '/(app)/': typeof appIndexRoute
+  '/(app)/bill/$billId': typeof appBillBillIdRoute
+  '/(app)/history/': typeof appHistoryIndexRoute
+  '/(app)/settings/': typeof appSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/bill/$billId' | '/history/' | '/settings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/(app)/'
+  to: '/' | '/bill/$billId' | '/history' | '/settings'
+  id:
+    | '__root__'
+    | '/(app)'
+    | '/(app)/'
+    | '/(app)/bill/$billId'
+    | '/(app)/history/'
+    | '/(app)/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  appIndexRoute: typeof appIndexRoute
+  appRouteRoute: typeof appRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/(app)': {
+      id: '/(app)'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof appRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(app)/': {
       id: '/(app)/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof appIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/bill/$billId': {
+      id: '/(app)/bill/$billId'
+      path: '/bill/$billId'
+      fullPath: '/bill/$billId'
+      preLoaderRoute: typeof appBillBillIdRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/history/': {
+      id: '/(app)/history/'
+      path: '/history'
+      fullPath: '/history/'
+      preLoaderRoute: typeof appHistoryIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/settings/': {
+      id: '/(app)/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof appSettingsIndexRouteImport
+      parentRoute: typeof appRouteRoute
     }
   }
 }
 
-const rootRouteChildren: RootRouteChildren = {
+interface appRouteRouteChildren {
+  appIndexRoute: typeof appIndexRoute
+  appBillBillIdRoute: typeof appBillBillIdRoute
+  appHistoryIndexRoute: typeof appHistoryIndexRoute
+  appSettingsIndexRoute: typeof appSettingsIndexRoute
+}
+
+const appRouteRouteChildren: appRouteRouteChildren = {
   appIndexRoute: appIndexRoute,
+  appBillBillIdRoute: appBillBillIdRoute,
+  appHistoryIndexRoute: appHistoryIndexRoute,
+  appSettingsIndexRoute: appSettingsIndexRoute,
+}
+
+const appRouteRouteWithChildren = appRouteRoute._addFileChildren(
+  appRouteRouteChildren,
+)
+
+const rootRouteChildren: RootRouteChildren = {
+  appRouteRoute: appRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
