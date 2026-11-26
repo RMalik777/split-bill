@@ -3,6 +3,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 
 import TanStackQueryDevtools from "#/lib/integrations/tanstack-query/devtools";
+import { TooltipProvider } from "#/lib/components/ui/tooltip";
 import { ThemeProvider } from "#/lib/provider/theme-provider";
 
 import appCss from "../styles.css?url";
@@ -45,7 +46,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 			</head>
 			<body>
 				<ThemeProvider defaultTheme="system" storageKey="theme">
-					{children}
+					<TooltipProvider delay={150}>{children}</TooltipProvider>
 					<TanStackDevtools
 						config={{
 							position: "bottom-right",

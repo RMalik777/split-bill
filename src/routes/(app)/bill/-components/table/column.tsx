@@ -1,5 +1,11 @@
 import { createColumnHelper } from "@tanstack/react-table";
-import { CopyIcon, MoreHorizontalIcon, PencilIcon, TrashIcon } from "lucide-react";
+import {
+	ChevronRightIcon,
+	MoreHorizontalIcon,
+	PencilIcon,
+	TrashIcon,
+	UserPenIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { ConfirmDeleteDialog } from "#/lib/components/dialog/confirm-delete";
@@ -7,7 +13,6 @@ import { ItemFormDialog } from "#/lib/components/dialog/item-form";
 import type { DataTableFeatures } from "#/lib/components/table/data-table-features";
 import { DataTableColumnHeader } from "#/lib/components/table/sortable-header";
 import { Button } from "#/lib/components/ui/button";
-import { Checkbox } from "#/lib/components/ui/checkbox";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -18,34 +23,43 @@ import {
 	DropdownMenuTrigger,
 } from "#/lib/components/ui/dropdown-menu";
 
+import { AssignPeopleDialog } from "#/lib/components/dialog/assign-people";
+import { getAssignments, getItemPeople } from "#/lib/function/split";
 import { itemCollection } from "#/lib/server/storage/table";
 import type { Item } from "#/lib/types/item";
+import { cn } from "#/lib/utils";
+
+import { useBillPeople } from "../bill-people";
 
 const columnHelper = createColumnHelper<DataTableFeatures, Item>();
 
 export const columns = columnHelper.columns([
-	columnHelper.display({
-		id: "select",
-		header: ({ table }) => (
-			<Checkbox
-				checked={table.getIsAllPageRowsSelected()}
-				indeterminate={table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()}
-				onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-				aria-label="Select all"
-			/>
-		),
-		cell: ({ row }) => (
-			<Checkbox
-				checked={row.getIsSelected()}
-				onCheckedChange={(value) => row.toggleSelected(!!value)}
-				aria-label="Select row"
-			/>
-		),
-		enableSorting: false,
-		enableHiding: false,
-	}),
 	columnHelper.accessor("name", {
-		header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
+		header: ({ column }) => (
+			// `pl-7` matches the expand button plus gap in the cells below.
+			<DataTableColumnHeader column={column} title="Name" className="pl-7" />
+		),
+		cell: ({ row, getValue }) => (
+			<div className="flex items-center gap-1">
+				{row.getCanExpand() ? (
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						aria-expanded={row.getIsExpanded()}
+						aria-label={`${row.getIsExpanded() ? "Hide" : "Show"} units of ${getValue()}`}
+						onClick={() => row.toggleExpanded()}
+					>
+						<ChevronRightIcon
+							className={cn("transition-transform", row.getIsExpanded() && "rotate-90")}
+						/>
+					</Button>
+				) : (
+					// Keeps names aligned with rows that have the expand button.
+					<span aria-hidden className="size-6 shrink-0" />
+				)}
+				<span>{getValue()}</span>
+			</div>
+		),
 	}),
 	columnHelper.accessor("amount", {
 		header: ({ column }) => <DataTableColumnHeader column={column} title="Amount" align="right" />,
@@ -85,12 +99,51 @@ export const columns = columnHelper.columns([
 		},
 	}),
 	columnHelper.display({
+		id: "people",
+		header: "People",
+		cell: ({ row }) => <AssignCell item={row.original} />,
+		enableSorting: false,
+	}),
+	columnHelper.display({
 		id: "actions",
 		cell: ({ row }) => <RowActions item={row.original} />,
 		enableSorting: false,
 		enableHiding: false,
 	}),
 ]);
+
+/** Shows who pays for the item; clicking it opens the assign dialog. */
+function AssignCell({ item }: Readonly<{ item: Item }>) {
+	const [open, setOpen] = useState(false);
+	const people = useBillPeople();
+	const assigned = new Set(getItemPeople(item));
+	const names = people.filter((person) => assigned.has(person.id)).map((person) => person.name);
+	const assignedUnits = getAssignments(item).filter((unit) => unit.length).length;
+
+	return (
+		<>
+			<Button
+				variant="ghost"
+				size="sm"
+				// `-ml-2.5` cancels the button padding so the text lines up with the header.
+				className="-ml-2.5 w-56 max-w-full justify-start text-sm font-normal"
+				aria-label={`Assign people to ${item.name}`}
+				onClick={() => setOpen(true)}
+			>
+				<span className={cn("truncate", !names.length && "text-muted-foreground")}>
+					{names.length ? names.join(", ") : "Assign"}
+				</span>
+				{item.amount > 1 && (
+					<span className="ml-auto text-xs text-muted-foreground tabular-nums">
+						{assignedUnits}/{item.amount}
+					</span>
+				)}
+				<UserPenIcon className={cn("text-muted-foreground", item.amount === 1 && "ml-auto")} />
+			</Button>
+			<AssignPeopleDialog open={open} onOpenChange={setOpen} item={item} people={people} />
+		</>
+	);
+}
 
 function RowActions({ item }: { item: Item }) {
 	const [editOpen, setEditOpen] = useState(false);

@@ -1,13 +1,13 @@
 import { createColumnHelper } from "@tanstack/react-table";
-import { CopyIcon, MoreHorizontalIcon, PencilIcon, TrashIcon } from "lucide-react";
+import { MoreHorizontalIcon, PencilIcon, ReceiptTextIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
 import { ConfirmDeleteDialog } from "#/lib/components/dialog/confirm-delete";
 import { PersonFormDialog } from "#/lib/components/dialog/person-form";
+import { PersonItemsDialog } from "#/lib/components/dialog/person-items";
 import type { DataTableFeatures } from "#/lib/components/table/data-table-features";
 import { DataTableColumnHeader } from "#/lib/components/table/sortable-header";
 import { Button } from "#/lib/components/ui/button";
-import { Checkbox } from "#/lib/components/ui/checkbox";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -18,34 +18,27 @@ import {
 	DropdownMenuTrigger,
 } from "#/lib/components/ui/dropdown-menu";
 
+import { formatRupiah } from "#/lib/function/format";
 import { deletePeople } from "#/lib/function/person";
 import type { Person } from "#/lib/types/person";
 
-const columnHelper = createColumnHelper<DataTableFeatures, Person>();
+import { useBillItems } from "../bill-people";
+
+/** A person with the total of their assigned item shares. */
+export type PersonRow = Person & { share: number };
+
+const columnHelper = createColumnHelper<DataTableFeatures, PersonRow>();
 
 export const personColumns = columnHelper.columns([
-	columnHelper.display({
-		id: "select",
-		header: ({ table }) => (
-			<Checkbox
-				checked={table.getIsAllPageRowsSelected()}
-				indeterminate={table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()}
-				onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-				aria-label="Select all"
-			/>
-		),
-		cell: ({ row }) => (
-			<Checkbox
-				checked={row.getIsSelected()}
-				onCheckedChange={(value) => row.toggleSelected(!!value)}
-				aria-label="Select row"
-			/>
-		),
-		enableSorting: false,
-		enableHiding: false,
-	}),
 	columnHelper.accessor("name", {
 		header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
+		cell: ({ row }) => <NameCell person={row.original} />,
+	}),
+	columnHelper.accessor("share", {
+		header: ({ column }) => <DataTableColumnHeader column={column} title="Share" align="right" />,
+		cell: ({ getValue }) => (
+			<div className="text-right font-medium">{formatRupiah(getValue())}</div>
+		),
 	}),
 	columnHelper.display({
 		id: "actions",
@@ -55,9 +48,32 @@ export const personColumns = columnHelper.columns([
 	}),
 ]);
 
+/** The person's name; clicking it shows what they pay for. */
+function NameCell({ person }: Readonly<{ person: Person }>) {
+	const [open, setOpen] = useState(false);
+	const items = useBillItems();
+
+	return (
+		<>
+			<Button
+				variant="ghost"
+				size="sm"
+				// `-ml-2.5` cancels the button padding so the name lines up with the header.
+				className="-ml-2.5 text-sm font-normal"
+				onClick={() => setOpen(true)}
+			>
+				{person.name}
+			</Button>
+			<PersonItemsDialog open={open} onOpenChange={setOpen} person={person} items={items} />
+		</>
+	);
+}
+
 function RowActions({ person }: { person: Person }) {
+	const [itemsOpen, setItemsOpen] = useState(false);
 	const [editOpen, setEditOpen] = useState(false);
 	const [deleteOpen, setDeleteOpen] = useState(false);
+	const items = useBillItems();
 
 	return (
 		<div className="text-center">
@@ -69,6 +85,10 @@ function RowActions({ person }: { person: Person }) {
 				<DropdownMenuContent align="end" className="w-fit">
 					<DropdownMenuGroup>
 						<DropdownMenuLabel>Actions</DropdownMenuLabel>
+						<DropdownMenuItem onClick={() => setItemsOpen(true)}>
+							<ReceiptTextIcon />
+							View items
+						</DropdownMenuItem>
 						<DropdownMenuItem onClick={() => setEditOpen(true)}>
 							<PencilIcon />
 							Edit
@@ -83,6 +103,12 @@ function RowActions({ person }: { person: Person }) {
 					</DropdownMenuGroup>
 				</DropdownMenuContent>
 			</DropdownMenu>
+			<PersonItemsDialog
+				open={itemsOpen}
+				onOpenChange={setItemsOpen}
+				person={person}
+				items={items}
+			/>
 			<PersonFormDialog
 				open={editOpen}
 				onOpenChange={setEditOpen}

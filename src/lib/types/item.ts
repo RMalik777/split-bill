@@ -4,6 +4,10 @@ export type Item = {
 	name: string;
 	amount: number;
 	price: number;
-	/** IDs of the people who share this item. Resolve names from personCollection. */
-	personIds?: string[];
+	/**
+	 * Who pays for each unit of the item: `assignments[i]` holds the IDs of the
+	 * people who split unit `i` equally. Resolve names from personCollection.
+	 * Missing or short arrays mean the remaining units are unassigned.
+	 */
+	assignments?: string[][];
 };

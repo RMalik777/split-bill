@@ -12,9 +12,9 @@ export function deletePeople(personIds: string[]) {
 	if (!personIds.length) return;
 	const ids = new Set(personIds);
 	for (const item of itemCollection.toArray) {
-		if (!item.personIds?.some((id) => ids.has(id))) continue;
+		if (!item.assignments?.some((unit) => unit.some((id) => ids.has(id)))) continue;
 		itemCollection.update(item.id, (draft) => {
-			draft.personIds = draft.personIds?.filter((id) => !ids.has(id));
+			draft.assignments = draft.assignments?.map((unit) => unit.filter((id) => !ids.has(id)));
 		});
 	}
 	personCollection.delete(personIds);

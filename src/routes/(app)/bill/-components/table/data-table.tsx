@@ -2,15 +2,14 @@ import type {
 	ColumnDef,
 	ColumnFiltersState,
 	ColumnVisibilityState,
+	ExpandedState,
 	RowData,
 	SortingState,
 } from "@tanstack/react-table";
 import { useTable } from "@tanstack/react-table";
-import { TrashIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
-import { Button } from "#/lib/components/ui/button";
 import { Input } from "#/lib/components/ui/input";
 import {
 	Table,
@@ -21,8 +20,6 @@ import {
 	TableRow,
 } from "#/lib/components/ui/table";
 
-import { ConfirmDeleteDialog } from "#/lib/components/dialog/confirm-delete";
-import { DataTableViewOptions } from "#/lib/components/table/column-toggle";
 import type { DataTableFeatures } from "#/lib/components/table/data-table-features";
 import { features } from "#/lib/components/table/data-table-features";
 
@@ -30,8 +27,14 @@ interface DataTableProps<TData extends RowData> {
 	columns: ColumnDef<DataTableFeatures, TData>[];
 	data: TData[];
 	getRowId?: (row: TData) => string;
-	onDeleteRows?: (rows: TData[]) => void;
 	addAction?: ReactNode;
+	/** Which rows can open a detail panel. Toggle it from a cell with `row.toggleExpanded()`. */
+	getRowCanExpand?: (row: TData) => boolean;
+	/**
+	 * Extra `<TableRow>`s shown under an expanded row. `columnIds` lists the
+	 * visible columns in order, so the extra rows can line up with them.
+	 */
+	renderExpanded?: (row: TData, columnIds: string[]) => ReactNode;
 }
 
 const defaultVisibility = {
@@ -42,15 +45,15 @@ export function DataTable<TData extends RowData>({
 	columns,
 	data,
 	getRowId,
-	onDeleteRows,
 	addAction,
+	getRowCanExpand,
+	renderExpanded,
 }: DataTableProps<TData>) {
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 	const [columnVisibility, setColumnVisibility] =
 		useState<ColumnVisibilityState>(defaultVisibility);
-	const [rowSelection, setRowSelection] = useState({});
-	const [confirmOpen, setConfirmOpen] = useState(false);
+	const [expanded, setExpanded] = useState<ExpandedState>({});
 
 	const table = useTable({
 		features,
@@ -60,16 +63,20 @@ export function DataTable<TData extends RowData>({
 		onSortingChange: setSorting,
 		onColumnFiltersChange: setColumnFilters,
 		onColumnVisibilityChange: setColumnVisibility,
-		onRowSelectionChange: setRowSelection,
+		getRowCanExpand: (row) => getRowCanExpand?.(row.original) ?? false,
+		onExpandedChange: setExpanded,
+		// Rows are keyed by getRowId, so edits inside a detail panel must not close it.
+		autoResetExpanded: false,
 		state: {
 			sorting,
 			columnFilters,
 			columnVisibility,
-			rowSelection,
+			expanded,
 		},
 	});
 
-	const selectedRows = table.getSelectedRowModel().rows;
+	const filteredCount = table.getFilteredRowModel().rows.length;
+	const totalCount = table.getCoreRowModel().rows.length;
 
 	return (
 		<div className="flex flex-col gap-2">
@@ -80,29 +87,6 @@ export function DataTable<TData extends RowData>({
 					onChange={(event) => table.getColumn("name")?.setFilterValue(event.target.value)}
 					className="max-w-sm"
 				/>
-				<DataTableViewOptions table={table} />
-				{onDeleteRows && (
-					<Button
-						variant="destructive"
-						disabled={!selectedRows.length}
-						onClick={() => setConfirmOpen(true)}
-					>
-						<TrashIcon data-icon="inline-start" />
-						Delete{selectedRows.length ? ` (${selectedRows.length})` : ""}
-					</Button>
-				)}
-				{onDeleteRows && (
-					<ConfirmDeleteDialog
-						open={confirmOpen}
-						onOpenChange={setConfirmOpen}
-						title={`Delete ${selectedRows.length} ${selectedRows.length === 1 ? "row" : "rows"}?`}
-						description="The selected rows will be removed. This action cannot be undone."
-						onConfirm={() => {
-							onDeleteRows(selectedRows.map((row) => row.original));
-							table.resetRowSelection();
-						}}
-					/>
-				)}
 			</div>
 			<div className="overflow-hidden rounded-md border">
 				<Table>
@@ -113,11 +97,7 @@ export function DataTable<TData extends RowData>({
 									return (
 										<TableHead
 											key={header.id}
-											className={
-												header.column.id === "select" || header.column.id === "actions"
-													? "w-9"
-													: undefined
-											}
+											className={header.column.id === "actions" ? "w-9" : undefined}
 										>
 											{header.isPlaceholder ? null : <table.FlexRender header={header} />}
 										</TableHead>
@@ -129,13 +109,21 @@ export function DataTable<TData extends RowData>({
 					<TableBody>
 						{table.getRowModel().rows?.length ? (
 							table.getRowModel().rows.map((row) => (
-								<TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
-									{row.getVisibleCells().map((cell) => (
-										<TableCell key={cell.id}>
-											<table.FlexRender cell={cell} />
-										</TableCell>
-									))}
-								</TableRow>
+								<Fragment key={row.id}>
+									<TableRow>
+										{row.getVisibleCells().map((cell) => (
+											<TableCell key={cell.id}>
+												<table.FlexRender cell={cell} />
+											</TableCell>
+										))}
+									</TableRow>
+									{renderExpanded &&
+										row.getIsExpanded() &&
+										renderExpanded(
+											row.original,
+											row.getVisibleCells().map((cell) => cell.column.id),
+										)}
+								</Fragment>
 							))
 						) : (
 							<TableRow>
@@ -154,9 +142,10 @@ export function DataTable<TData extends RowData>({
 					</TableBody>
 				</Table>
 			</div>
-			<div className="flex-1 text-sm text-muted-foreground">
-				{table.getFilteredSelectedRowModel().rows.length} of{" "}
-				{table.getFilteredRowModel().rows.length} row(s) selected.
+			<div className="px-2 text-sm text-muted-foreground">
+				{filteredCount === totalCount
+					? `${totalCount} ${totalCount === 1 ? "row" : "rows"}`
+					: `Showing ${filteredCount} of ${totalCount} rows`}
 			</div>
 		</div>
 	);

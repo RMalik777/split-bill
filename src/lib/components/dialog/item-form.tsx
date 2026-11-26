@@ -19,6 +19,7 @@ import {
 	InputGroupText,
 } from "#/lib/components/ui/input-group";
 import { formatRupiahInput, parseRupiahInput } from "#/lib/function/format";
+import { getAssignments } from "#/lib/function/split";
 import { itemFormSchema } from "#/lib/schemas/item";
 import { itemCollection } from "#/lib/server/storage/table";
 
@@ -75,6 +76,8 @@ function ItemForm({
 					draft.name = values.name;
 					draft.amount = values.amount;
 					draft.price = values.price;
+					// Keep one assignment list per unit when the amount changes.
+					draft.assignments = getAssignments({ ...item, amount: values.amount });
 				});
 			} else {
 				itemCollection.insert({ id: crypto.randomUUID(), billId, ...values });

@@ -10,9 +10,11 @@ import { RenameBillDialog } from "#/lib/components/dialog/rename-bill";
 import { Button, buttonVariants } from "#/lib/components/ui/button";
 import { deleteBill } from "#/lib/function/bill";
 import { formatRupiah } from "#/lib/function/format";
-import { deletePeople } from "#/lib/function/person";
+import { computeShares } from "#/lib/function/split";
 import { billCollection, itemCollection, personCollection } from "#/lib/server/storage/table";
 
+import { BillDataContext } from "./-components/bill-people";
+import { ItemBreakdown } from "./-components/item-breakdown";
 import { columns } from "./-components/table/column";
 import { DataTable } from "./-components/table/data-table";
 import { personColumns } from "./-components/table/person-column";
@@ -51,6 +53,8 @@ function BillPage() {
 
 	const bill = bills.at(0);
 	const total = items.reduce((sum, item) => sum + item.price * item.amount, 0);
+	const { shares, unassigned } = computeShares(items);
+	const personRows = people.map((person) => ({ ...person, share: shares.get(person.id) ?? 0 }));
 
 	return (
 		<div className="flex flex-col gap-4 p-8">
@@ -89,28 +93,39 @@ function BillPage() {
 					deleteBill(billId);
 				}}
 			/>
-			<div className="grid gap-6 xl:grid-cols-[2fr_1fr] xl:items-start">
-				<section className="flex min-w-0 flex-col gap-2">
-					<h2 className="text-lg font-semibold">Items</h2>
-					<DataTable
-						columns={columns}
-						data={items}
-						getRowId={(item) => item.id}
-						onDeleteRows={(rows) => itemCollection.delete(rows.map((item) => item.id))}
-						addAction={<AddItemDialog billId={billId} />}
-					/>
-				</section>
-				<section className="flex min-w-0 flex-col gap-2">
-					<h2 className="text-lg font-semibold">People</h2>
-					<DataTable
-						columns={personColumns}
-						data={people}
-						getRowId={(person) => person.id}
-						onDeleteRows={(rows) => deletePeople(rows.map((person) => person.id))}
-						addAction={<AddPersonDialog billId={billId} />}
-					/>
-				</section>
-			</div>
+			<BillDataContext value={{ people, items }}>
+				<div className="grid gap-6 xl:grid-cols-[2fr_1fr] xl:items-start">
+					<section className="flex min-w-0 flex-col gap-2">
+						<h2 className="text-lg font-semibold">Items</h2>
+						<DataTable
+							columns={columns}
+							data={items}
+							getRowId={(item) => item.id}
+							addAction={<AddItemDialog billId={billId} />}
+							getRowCanExpand={(item) => item.amount > 1}
+							renderExpanded={(item, columnIds) => (
+								<ItemBreakdown item={item} columnIds={columnIds} />
+							)}
+						/>
+					</section>
+					<section className="flex min-w-0 flex-col gap-2">
+						<div className="flex items-baseline justify-between gap-4">
+							<h2 className="text-lg font-semibold">People</h2>
+							{unassigned > 0 && (
+								<p className="text-sm text-muted-foreground">
+									{formatRupiah(unassigned)} unassigned
+								</p>
+							)}
+						</div>
+						<DataTable
+							columns={personColumns}
+							data={personRows}
+							getRowId={(person) => person.id}
+							addAction={<AddPersonDialog billId={billId} />}
+						/>
+					</section>
+				</div>
+			</BillDataContext>
 		</div>
 	);
 }

@@ -1,13 +1,12 @@
 import type { Column, RowData } from "@tanstack/react-table";
 import { cn } from "cn";
-import { ArrowDown, ArrowUp, ChevronsUpDown, EyeOff } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
 import { Button } from "#/lib/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 	DropdownMenuGroup,
 } from "#/lib/components/ui/dropdown-menu";
@@ -42,8 +41,10 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
 							variant="ghost"
 							size="sm"
 							className={cn(
-								align === "right" && "-mr-3",
-								align === "left" && "-ml-3",
+								// Cancel the button padding so the title lines up with the cells.
+								align === "right" && "-mr-2.5",
+								align === "left" && "-ml-2.5",
+								"text-sm",
 								"h-8 data-[popup-open]:bg-accent",
 							)}
 						>
@@ -68,11 +69,6 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
 						<DropdownMenuItem onClick={() => column.toggleSorting(true)}>
 							<ArrowDown />
 							Desc
-						</DropdownMenuItem>
-						<DropdownMenuSeparator />
-						<DropdownMenuItem onClick={() => column.toggleVisibility(false)}>
-							<EyeOff />
-							Hide
 						</DropdownMenuItem>
 					</DropdownMenuGroup>
 				</DropdownMenuContent>
