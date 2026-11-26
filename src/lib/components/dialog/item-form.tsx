@@ -1,15 +1,9 @@
 import { useForm } from "@tanstack/react-form";
 
+import { useId } from "react";
+
+import { ResponsiveDialog } from "#/lib/components/responsive-dialog";
 import { Button } from "#/lib/components/ui/button";
-import {
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "#/lib/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "#/lib/components/ui/field";
 import { Input } from "#/lib/components/ui/input";
 import {
@@ -40,27 +34,37 @@ export function ItemFormDialog({
 	item,
 	billId,
 }: Readonly<ItemFormDialogProps>) {
+	const formId = useId();
+
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>{item ? "Edit item" : "Add item"}</DialogTitle>
-					<DialogDescription>
-						{item ? "Change the item details." : "Add an item to the bill."}
-					</DialogDescription>
-				</DialogHeader>
-				{/* Mounted only while open, so default values reset on every open. */}
-				<ItemForm item={item} billId={billId} onDone={() => onOpenChange(false)} />
-			</DialogContent>
-		</Dialog>
+		<ResponsiveDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			title={item ? "Edit item" : "Add item"}
+			description={item ? "Change the item details." : "Add an item to the bill."}
+			footer={
+				<>
+					<Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+						Cancel
+					</Button>
+					{/* Outside the form element, so it submits through the `form` attribute. */}
+					<Button type="submit" form={formId}>
+						{item ? "Save changes" : "Add item"}
+					</Button>
+				</>
+			}
+		>
+			<ItemForm id={formId} item={item} billId={billId} onDone={() => onOpenChange(false)} />
+		</ResponsiveDialog>
 	);
 }
 
 function ItemForm({
+	id,
 	item,
 	billId,
 	onDone,
-}: Readonly<{ item?: Item; billId: string; onDone: () => void }>) {
+}: Readonly<{ id: string; item?: Item; billId: string; onDone: () => void }>) {
 	const form = useForm({
 		defaultValues: {
 			name: item?.name ?? "",
@@ -89,6 +93,7 @@ function ItemForm({
 
 	return (
 		<form
+			id={id}
 			onSubmit={(event) => {
 				event.preventDefault();
 				void form.handleSubmit();
@@ -168,16 +173,6 @@ function ItemForm({
 					</form.Field>
 				</div>
 			</FieldGroup>
-			<DialogFooter>
-				<DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-				<form.Subscribe selector={(state) => state.isSubmitting}>
-					{(isSubmitting) => (
-						<Button type="submit" disabled={isSubmitting}>
-							{item ? "Save changes" : "Add item"}
-						</Button>
-					)}
-				</form.Subscribe>
-			</DialogFooter>
 		</form>
 	);
 }

@@ -1,15 +1,8 @@
 import { useForm } from "@tanstack/react-form";
+import { useId } from "react";
 
+import { ResponsiveDialog } from "#/lib/components/responsive-dialog";
 import { Button } from "#/lib/components/ui/button";
-import {
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "#/lib/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "#/lib/components/ui/field";
 import { Input } from "#/lib/components/ui/input";
 import { renamePerson } from "#/lib/function/person";
@@ -33,27 +26,37 @@ export function PersonFormDialog({
 	person,
 	billId,
 }: Readonly<PersonFormDialogProps>) {
+	const formId = useId();
+
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>{person ? "Edit person" : "Add person"}</DialogTitle>
-					<DialogDescription>
-						{person ? "Change the person details." : "Add a person to the bill."}
-					</DialogDescription>
-				</DialogHeader>
-				{/* Mounted only while open, so default values reset on every open. */}
-				<PersonForm person={person} billId={billId} onDone={() => onOpenChange(false)} />
-			</DialogContent>
-		</Dialog>
+		<ResponsiveDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			title={person ? "Edit person" : "Add person"}
+			description={person ? "Change the person details." : "Add a person to the bill."}
+			footer={
+				<>
+					<Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+						Cancel
+					</Button>
+					{/* Outside the form element, so it submits through the `form` attribute. */}
+					<Button type="submit" form={formId}>
+						{person ? "Save changes" : "Add person"}
+					</Button>
+				</>
+			}
+		>
+			<PersonForm id={formId} person={person} billId={billId} onDone={() => onOpenChange(false)} />
+		</ResponsiveDialog>
 	);
 }
 
 function PersonForm({
+	id,
 	person,
 	billId,
 	onDone,
-}: Readonly<{ person?: Person; billId: string; onDone: () => void }>) {
+}: Readonly<{ id: string; person?: Person; billId: string; onDone: () => void }>) {
 	const form = useForm({
 		defaultValues: {
 			name: person?.name ?? "",
@@ -74,6 +77,7 @@ function PersonForm({
 
 	return (
 		<form
+			id={id}
 			onSubmit={(event) => {
 				event.preventDefault();
 				void form.handleSubmit();
@@ -102,16 +106,6 @@ function PersonForm({
 					}}
 				</form.Field>
 			</FieldGroup>
-			<DialogFooter>
-				<DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-				<form.Subscribe selector={(state) => state.isSubmitting}>
-					{(isSubmitting) => (
-						<Button type="submit" disabled={isSubmitting}>
-							{person ? "Save changes" : "Add person"}
-						</Button>
-					)}
-				</form.Subscribe>
-			</DialogFooter>
 		</form>
 	);
 }
