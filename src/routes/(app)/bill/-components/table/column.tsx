@@ -110,10 +110,6 @@ function RowActions({ item }: { item: Item }) {
 							<PencilIcon />
 							Edit
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={() => navigator.clipboard.writeText(item.id)}>
-							<CopyIcon />
-							Copy item ID
-						</DropdownMenuItem>
 					</DropdownMenuGroup>
 					<DropdownMenuSeparator />
 					<DropdownMenuGroup>

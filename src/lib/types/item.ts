@@ -1,10 +1,9 @@
-import type { Person } from "#/lib/types/person";
-
 export type Item = {
 	id: string;
 	billId: string;
 	name: string;
 	amount: number;
 	price: number;
-	person?: Person[];
+	/** IDs of the people who share this item. Resolve names from personCollection. */
+	personIds?: string[];
 };

@@ -4,20 +4,27 @@ import { ArrowLeftIcon, PencilIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AddItemDialog } from "#/lib/components/dialog/add-item";
+import { AddPersonDialog } from "#/lib/components/dialog/add-person";
 import { ConfirmDeleteDialog } from "#/lib/components/dialog/confirm-delete";
 import { RenameBillDialog } from "#/lib/components/dialog/rename-bill";
 import { Button, buttonVariants } from "#/lib/components/ui/button";
 import { deleteBill } from "#/lib/function/bill";
 import { formatRupiah } from "#/lib/function/format";
-import { billCollection, itemCollection } from "#/lib/server/storage/table";
+import { deletePeople } from "#/lib/function/person";
+import { billCollection, itemCollection, personCollection } from "#/lib/server/storage/table";
 
 import { columns } from "./-components/table/column";
 import { DataTable } from "./-components/table/data-table";
+import { personColumns } from "./-components/table/person-column";
 
 export const Route = createFileRoute("/(app)/bill/$billId")({
 	ssr: false,
 	loader: async ({ params }) => {
-		await Promise.all([billCollection.preload(), itemCollection.preload()]);
+		await Promise.all([
+			billCollection.preload(),
+			itemCollection.preload(),
+			personCollection.preload(),
+		]);
 		if (!billCollection.has(params.billId)) throw notFound();
 	},
 	component: BillPage,
@@ -36,6 +43,10 @@ function BillPage() {
 	});
 	const { data: items } = useLiveQuery({
 		query: (q) => q.from({ item: itemCollection }).where(({ item }) => eq(item.billId, billId)),
+	});
+	const { data: people } = useLiveQuery({
+		query: (q) =>
+			q.from({ person: personCollection }).where(({ person }) => eq(person.billId, billId)),
 	});
 
 	const bill = bills.at(0);
@@ -58,7 +69,8 @@ function BillPage() {
 						</Button>
 					</div>
 					<p className="text-muted-foreground">
-						{items.length} {items.length === 1 ? "item" : "items"} · {formatRupiah(total)}
+						{items.length} {items.length === 1 ? "item" : "items"} · {people.length}{" "}
+						{people.length === 1 ? "person" : "people"} · {formatRupiah(total)}
 					</p>
 				</div>
 				<Button variant="destructive" onClick={() => setDeleteOpen(true)}>
@@ -71,19 +83,34 @@ function BillPage() {
 				open={deleteOpen}
 				onOpenChange={setDeleteOpen}
 				title={`Delete "${bill?.name ?? "this bill"}"?`}
-				description="The bill and all its items will be removed. This action cannot be undone."
+				description="The bill and all its items and people will be removed. This action cannot be undone."
 				onConfirm={async () => {
 					await navigate({ to: "/history" });
 					deleteBill(billId);
 				}}
 			/>
-			<DataTable
-				columns={columns}
-				data={items}
-				getRowId={(item) => item.id}
-				onDeleteRows={(rows) => itemCollection.delete(rows.map((item) => item.id))}
-				addAction={<AddItemDialog billId={billId} />}
-			/>
+			<div className="grid gap-6 xl:grid-cols-[2fr_1fr] xl:items-start">
+				<section className="flex min-w-0 flex-col gap-2">
+					<h2 className="text-lg font-semibold">Items</h2>
+					<DataTable
+						columns={columns}
+						data={items}
+						getRowId={(item) => item.id}
+						onDeleteRows={(rows) => itemCollection.delete(rows.map((item) => item.id))}
+						addAction={<AddItemDialog billId={billId} />}
+					/>
+				</section>
+				<section className="flex min-w-0 flex-col gap-2">
+					<h2 className="text-lg font-semibold">People</h2>
+					<DataTable
+						columns={personColumns}
+						data={people}
+						getRowId={(person) => person.id}
+						onDeleteRows={(rows) => deletePeople(rows.map((person) => person.id))}
+						addAction={<AddPersonDialog billId={billId} />}
+					/>
+				</section>
+			</div>
 		</div>
 	);
 }

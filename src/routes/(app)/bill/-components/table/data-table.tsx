@@ -111,7 +111,14 @@ export function DataTable<TData extends RowData>({
 							<TableRow key={headerGroup.id}>
 								{headerGroup.headers.map((header) => {
 									return (
-										<TableHead key={header.id}>
+										<TableHead
+											key={header.id}
+											className={
+												header.column.id === "select" || header.column.id === "actions"
+													? "w-9"
+													: undefined
+											}
+										>
 											{header.isPlaceholder ? null : <table.FlexRender header={header} />}
 										</TableHead>
 									);
