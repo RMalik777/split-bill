@@ -1,6 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { PencilLineIcon, ReceiptTextIcon, ScanLineIcon } from "lucide-react";
+import {
+	CameraIcon,
+	ImageUpIcon,
+	PencilLineIcon,
+	ReceiptTextIcon,
+	ScanLineIcon,
+	XIcon,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
+import { CameraCapture } from "#/lib/components/dialog/camera-capture";
 import { Button } from "#/lib/components/ui/button";
 import {
 	Empty,
@@ -10,8 +19,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#/lib/components/ui/empty";
-import { Field, FieldDescription, FieldLabel, FieldSeparator } from "#/lib/components/ui/field";
-import { Input } from "#/lib/components/ui/input";
+import { FieldSeparator } from "#/lib/components/ui/field";
 import { createBill } from "#/lib/function/bill";
 
 export const Route = createFileRoute("/(app)/")({
@@ -20,32 +28,73 @@ export const Route = createFileRoute("/(app)/")({
 
 function UploadPage() {
 	const navigate = useNavigate();
+	const fileInputRef = useRef<HTMLInputElement>(null);
+	const [cameraOpen, setCameraOpen] = useState(false);
+	const [receipt, setReceipt] = useState<File | null>(null);
+	const previewUrl = useObjectUrl(receipt);
 
 	return (
 		<div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-8">
 			<div className="flex flex-col gap-1">
 				<h1 className="text-2xl font-semibold">New bill</h1>
-				<p className="text-muted-foreground">Upload a photo of the receipt to split it.</p>
+				<p className="text-muted-foreground">Scan or upload a photo of the receipt to split it.</p>
 			</div>
 
 			<Empty className="border border-dashed">
-				<EmptyHeader>
-					<EmptyMedia variant="icon">
-						<ReceiptTextIcon />
-					</EmptyMedia>
-					<EmptyTitle>Upload receipt</EmptyTitle>
-					<EmptyDescription>
-						Take a photo or choose an image. The items are read from the receipt for you.
-					</EmptyDescription>
-				</EmptyHeader>
+				{previewUrl ? (
+					<div className="relative w-full max-w-sm">
+						<img
+							src={previewUrl}
+							alt="Receipt photo"
+							className="max-h-96 w-full rounded-lg border object-contain"
+						/>
+						<Button
+							variant="secondary"
+							size="icon"
+							className="absolute top-2 right-2"
+							aria-label="Remove photo"
+							onClick={() => setReceipt(null)}
+						>
+							<XIcon />
+						</Button>
+					</div>
+				) : (
+					<EmptyHeader>
+						<EmptyMedia variant="icon">
+							<ReceiptTextIcon />
+						</EmptyMedia>
+						<EmptyTitle>Add receipt</EmptyTitle>
+						<EmptyDescription>
+							Take a photo with your camera or choose an image. The items are read from the receipt
+							for you.
+						</EmptyDescription>
+					</EmptyHeader>
+				)}
 				<EmptyContent>
-					<Field>
-						<FieldLabel htmlFor="receipt" className="sr-only">
-							Receipt photo
-						</FieldLabel>
-						<Input id="receipt" type="file" accept="image/*" capture="environment" />
-						<FieldDescription>Receipt scanning is not set up yet.</FieldDescription>
-					</Field>
+					<div className="grid w-full grid-cols-2 gap-2">
+						<Button variant="outline" onClick={() => setCameraOpen(true)}>
+							<CameraIcon data-icon="inline-start" />
+							{receipt ? "Retake" : "Camera"}
+						</Button>
+						<Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+							<ImageUpIcon data-icon="inline-start" />
+							Upload
+						</Button>
+					</div>
+					<input
+						ref={fileInputRef}
+						type="file"
+						accept="image/*"
+						className="sr-only"
+						tabIndex={-1}
+						aria-label="Receipt photo"
+						onChange={(event) => {
+							const file = event.target.files?.[0];
+							if (file) setReceipt(file);
+							// Lets the same file be picked again after it is removed.
+							event.target.value = "";
+						}}
+					/>
 					{/* TODO: send the photo to the AI parser, then create the bill with its items. */}
 					<Button size="lg" className="w-full" disabled>
 						<ScanLineIcon data-icon="inline-start" />
@@ -66,6 +115,25 @@ function UploadPage() {
 				<PencilLineIcon data-icon="inline-start" />
 				Add items manually
 			</Button>
+
+			<CameraCapture open={cameraOpen} onOpenChange={setCameraOpen} onCapture={setReceipt} />
 		</div>
 	);
+}
+
+/** An object URL for the file, revoked when the file changes or the component unmounts. */
+function useObjectUrl(file: File | null) {
+	const [url, setUrl] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (!file) {
+			setUrl(null);
+			return;
+		}
+		const objectUrl = URL.createObjectURL(file);
+		setUrl(objectUrl);
+		return () => URL.revokeObjectURL(objectUrl);
+	}, [file]);
+
+	return url;
 }
