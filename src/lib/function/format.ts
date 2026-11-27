@@ -24,3 +24,17 @@ export function formatDate(timestamp: number, options?: Intl.DateTimeFormatOptio
 	const formatter = options ? new Intl.DateTimeFormat("id-ID", options) : defaultDateFormat;
 	return formatter.format(timestamp);
 }
+
+const percentNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+/** 10 becomes "10%", 2.5 becomes "2,5%". */
+export function formatPercent(value: number): string {
+	return `${percentNumber.format(value)}%`;
+}
+/** Text for a percent input: digits with one decimal comma, as typed. */
+export function cleanPercentInput(text: string): string {
+	const [whole = "", ...rest] = text.replace(/[^\d.,]/g, "").split(/[.,]/);
+	return rest.length ? `${whole},${rest.join("").slice(0, 2)}` : whole;
+}
+export function parsePercentInput(text: string): number {
+	return text === "" ? Number.NaN : Number(text.replace(",", "."));
+}

@@ -18,8 +18,9 @@ import {
 	ItemTitle,
 } from "#/lib/components/ui/item";
 import { formatRupiah } from "#/lib/function/format";
-import { computeShares, getPersonItemLines } from "#/lib/function/split";
+import { computeBillShares, getPersonItemLines } from "#/lib/function/split";
 
+import type { Charge } from "#/lib/types/charge";
 import type { Item as BillItem } from "#/lib/types/item";
 import type { Person } from "#/lib/types/person";
 
@@ -27,14 +28,20 @@ interface PersonListProps {
 	people: Person[];
 	/** Items of the bill. */
 	items: BillItem[];
+	/** Charges of the bill. */
+	charges: Charge[];
 }
 
 /** One tappable row per person. Tapping a row opens the person sheet. */
-export function PersonList({ people, items }: Readonly<PersonListProps>) {
+export function PersonList({ people, items, charges }: Readonly<PersonListProps>) {
 	const [selectedId, setSelectedId] = useState<string>();
 	const [open, setOpen] = useState(false);
 	const selected = people.find((person) => person.id === selectedId);
-	const { shares } = computeShares(items);
+	const { shares } = computeBillShares(
+		items,
+		charges,
+		people.map((person) => person.id),
+	);
 
 	return (
 		<>
@@ -65,7 +72,7 @@ export function PersonList({ people, items }: Readonly<PersonListProps>) {
 										<span className="tabular-nums">{formatRupiah(shares.get(person.id) ?? 0)}</span>
 									</ItemTitle>
 									<ItemDescription>
-										{count ? `${count} ${count === 1 ? "item" : "items"}` : "Nothing assigned"}
+										{count ? `${count} ${count === 1 ? "item" : "items"}` : "No items"}
 									</ItemDescription>
 								</ItemContent>
 								<ItemActions>
@@ -86,7 +93,14 @@ export function PersonList({ people, items }: Readonly<PersonListProps>) {
 					</EmptyHeader>
 				</Empty>
 			)}
-			<PersonSheet open={open} onOpenChange={setOpen} person={selected} items={items} />
+			<PersonSheet
+				open={open}
+				onOpenChange={setOpen}
+				person={selected}
+				people={people}
+				items={items}
+				charges={charges}
+			/>
 		</>
 	);
 }

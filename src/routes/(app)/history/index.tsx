@@ -23,14 +23,19 @@ import {
 } from "#/lib/components/ui/empty";
 import { createBill, deleteBill } from "#/lib/function/bill";
 import { formatRupiah, formatDate } from "#/lib/function/format";
-import { billCollection, itemCollection } from "#/lib/server/storage/table";
+import { getChargeAmount, getSubtotal } from "#/lib/function/split";
+import { billCollection, chargeCollection, itemCollection } from "#/lib/server/storage/table";
 
 import type { Bill } from "#/lib/types/bill";
 
 export const Route = createFileRoute("/(app)/history/")({
 	ssr: false,
 	loader: async () => {
-		await Promise.all([billCollection.preload(), itemCollection.preload()]);
+		await Promise.all([
+			billCollection.preload(),
+			itemCollection.preload(),
+			chargeCollection.preload(),
+		]);
 	},
 	component: HistoryPage,
 });
@@ -44,13 +49,18 @@ function HistoryPage() {
 	const { data: items } = useLiveQuery({
 		query: (q) => q.from({ item: itemCollection }),
 	});
+	const { data: charges } = useLiveQuery({
+		query: (q) => q.from({ charge: chargeCollection }),
+	});
 
 	const summary = new Map<string, { count: number; total: number }>();
-	for (const item of items) {
-		const entry = summary.get(item.billId) ?? { count: 0, total: 0 };
-		entry.count += 1;
-		entry.total += item.price * item.amount;
-		summary.set(item.billId, entry);
+	for (const bill of bills) {
+		const billItems = items.filter((item) => item.billId === bill.id);
+		const subtotal = getSubtotal(billItems);
+		const total = charges
+			.filter((charge) => charge.billId === bill.id)
+			.reduce((sum, charge) => sum + getChargeAmount(charge, subtotal), subtotal);
+		summary.set(bill.id, { count: billItems.length, total });
 	}
 
 	if (!bills.length) {

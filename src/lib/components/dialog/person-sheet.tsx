@@ -14,11 +14,12 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from "#/lib/components/ui/field";
 import { Input } from "#/lib/components/ui/input";
 import { Separator } from "#/lib/components/ui/separator";
-import { formatRupiah } from "#/lib/function/format";
+import { formatPercent, formatRupiah } from "#/lib/function/format";
 import { deletePeople, renamePerson } from "#/lib/function/person";
-import { getPersonItemLines } from "#/lib/function/split";
+import { getPersonChargeLines, getPersonItemLines } from "#/lib/function/split";
 
-import type { PersonItemLine } from "#/lib/function/split";
+import type { PersonChargeLine, PersonItemLine } from "#/lib/function/split";
+import type { Charge } from "#/lib/types/charge";
 import type { Item } from "#/lib/types/item";
 import type { Person } from "#/lib/types/person";
 
@@ -27,15 +28,26 @@ interface PersonSheetProps {
 	onOpenChange: (open: boolean) => void;
 	/** The live person. When it becomes `undefined` (deleted), the sheet closes. */
 	person: Person | undefined;
+	/** People of the person's bill, for charges split between everyone. */
+	people: Person[];
 	/** Items of the person's bill. */
 	items: Item[];
+	/** Charges of the person's bill. */
+	charges: Charge[];
 }
 
 /**
  * Everything about one person: rename them, see what they pay for, and delete
  * them. The name is saved as you type, so there is no save button.
  */
-export function PersonSheet({ open, onOpenChange, person, items }: Readonly<PersonSheetProps>) {
+export function PersonSheet({
+	open,
+	onOpenChange,
+	person,
+	people,
+	items,
+	charges,
+}: Readonly<PersonSheetProps>) {
 	const [deleteOpen, setDeleteOpen] = useState(false);
 	// Keep the last person so the content stays put while the sheet animates closed.
 	const [shown, setShown] = useState(person);
@@ -44,7 +56,13 @@ export function PersonSheet({ open, onOpenChange, person, items }: Readonly<Pers
 	if (!shown) return null;
 
 	const lines = getPersonItemLines(items, shown.id);
-	const total = lines.reduce((sum, line) => sum + line.amount, 0);
+	const chargeLines = getPersonChargeLines(
+		charges,
+		items,
+		people.map((other) => other.id),
+		shown.id,
+	);
+	const total = [...lines, ...chargeLines].reduce((sum, line) => sum + line.amount, 0);
 
 	return (
 		<>
@@ -75,7 +93,7 @@ export function PersonSheet({ open, onOpenChange, person, items }: Readonly<Pers
 				<div className="flex flex-col gap-4">
 					<NameField person={shown} />
 					<Separator />
-					<ItemLines lines={lines} total={total} />
+					<ItemLines lines={lines} chargeLines={chargeLines} total={total} />
 				</div>
 			</ResponsiveDialog>
 			<ConfirmDeleteDialog
@@ -117,8 +135,12 @@ function NameField({ person }: Readonly<{ person: Person }>) {
 	);
 }
 
-function ItemLines({ lines, total }: Readonly<{ lines: PersonItemLine[]; total: number }>) {
-	if (!lines.length) {
+function ItemLines({
+	lines,
+	chargeLines,
+	total,
+}: Readonly<{ lines: PersonItemLine[]; chargeLines: PersonChargeLine[]; total: number }>) {
+	if (!lines.length && !chargeLines.length) {
 		return (
 			<Empty className="p-4">
 				<EmptyHeader>
@@ -151,6 +173,24 @@ function ItemLines({ lines, total }: Readonly<{ lines: PersonItemLine[]; total: 
 					</li>
 				))}
 			</ul>
+			{chargeLines.length > 0 && (
+				<ul className="flex flex-col gap-2">
+					{chargeLines.map(({ charge, amount }) => (
+						<li key={charge.id} className="flex items-start justify-between gap-4">
+							<div className="flex min-w-0 flex-col">
+								<span className="truncate">
+									{charge.name}
+									{charge.kind === "percent" && ` (${formatPercent(charge.value)})`}
+								</span>
+								<span className="text-xs text-muted-foreground">
+									{charge.split === "equal" ? "Split equally" : "Split proportionally"}
+								</span>
+							</div>
+							<span className="font-medium tabular-nums">{formatRupiah(amount)}</span>
+						</li>
+					))}
+				</ul>
+			)}
 			<Separator />
 			<div className="flex justify-between gap-4 font-medium">
 				<span>Total</span>

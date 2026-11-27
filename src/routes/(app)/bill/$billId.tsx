@@ -3,6 +3,7 @@ import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-ro
 import { ArrowLeftIcon, PencilIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
+import { AddChargeDialog } from "#/lib/components/dialog/add-charge";
 import { AddItemDialog } from "#/lib/components/dialog/add-item";
 import { AddPersonDialog } from "#/lib/components/dialog/add-person";
 import { ConfirmDeleteDialog } from "#/lib/components/dialog/confirm-delete";
@@ -11,10 +12,16 @@ import { Button, buttonVariants } from "#/lib/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/lib/components/ui/tabs";
 import { deleteBill } from "#/lib/function/bill";
 import { formatRupiah } from "#/lib/function/format";
-import { computeShares } from "#/lib/function/split";
+import { computeBillShares, getSubtotal } from "#/lib/function/split";
 import { useMediaQuery } from "#/lib/hooks/use-media-query";
-import { billCollection, itemCollection, personCollection } from "#/lib/server/storage/table";
+import {
+	billCollection,
+	chargeCollection,
+	itemCollection,
+	personCollection,
+} from "#/lib/server/storage/table";
 
+import { ChargeList } from "./-components/charge-list";
 import { ItemList } from "./-components/item-list";
 import { PersonList } from "./-components/person-list";
 
@@ -25,6 +32,7 @@ export const Route = createFileRoute("/(app)/bill/$billId")({
 			billCollection.preload(),
 			itemCollection.preload(),
 			personCollection.preload(),
+			chargeCollection.preload(),
 		]);
 		if (!billCollection.has(params.billId)) throw notFound();
 	},
@@ -50,18 +58,41 @@ function BillPage() {
 		query: (q) =>
 			q.from({ person: personCollection }).where(({ person }) => eq(person.billId, billId)),
 	});
+	const { data: charges } = useLiveQuery({
+		query: (q) =>
+			q.from({ charge: chargeCollection }).where(({ charge }) => eq(charge.billId, billId)),
+	});
 
 	const bill = bills.at(0);
-	const total = items.reduce((sum, item) => sum + item.price * item.amount, 0);
-	const { unassigned } = computeShares(items);
+	const subtotal = getSubtotal(items);
+	const { unassigned, total } = computeBillShares(
+		items,
+		charges,
+		people.map((person) => person.id),
+	);
 	const itemsSection = (
-		<section className="flex min-w-0 flex-col gap-2">
-			<div className="flex items-center justify-between gap-4">
-				<h2 className="text-lg font-semibold">Items</h2>
-				<AddItemDialog billId={billId} />
-			</div>
-			<ItemList items={items} people={people} />
-		</section>
+		<div className="flex min-w-0 flex-col gap-6">
+			<section className="flex flex-col gap-2">
+				<div className="flex items-center justify-between gap-4">
+					<h2 className="text-lg font-semibold">Items</h2>
+					<AddItemDialog billId={billId} />
+				</div>
+				<ItemList items={items} people={people} />
+			</section>
+			{/* Below the items, where tax and service sit on a receipt. */}
+			<section className="flex flex-col gap-2">
+				<div className="flex items-center justify-between gap-4">
+					<div className="flex items-baseline gap-2">
+						<h2 className="text-lg font-semibold">Charges</h2>
+						{charges.length > 0 && (
+							<p className="text-sm text-muted-foreground">{formatRupiah(total - subtotal)}</p>
+						)}
+					</div>
+					<AddChargeDialog billId={billId} />
+				</div>
+				<ChargeList charges={charges} items={items} people={people} />
+			</section>
+		</div>
 	);
 	const peopleSection = (
 		<section className="flex min-w-0 flex-col gap-2">
@@ -74,7 +105,7 @@ function BillPage() {
 				</div>
 				<AddPersonDialog billId={billId} />
 			</div>
-			<PersonList people={people} items={items} />
+			<PersonList people={people} items={items} charges={charges} />
 		</section>
 	);
 

@@ -1,4 +1,9 @@
-import { billCollection, itemCollection, personCollection } from "#/lib/server/storage/table";
+import {
+	billCollection,
+	chargeCollection,
+	itemCollection,
+	personCollection,
+} from "#/lib/server/storage/table";
 import { formatDate } from "#/lib/function/format";
 
 export async function createBill(name?: string): Promise<string> {
@@ -32,5 +37,9 @@ export function deleteBill(billId: string) {
 		.filter((person) => person.billId === billId)
 		.map((person) => person.id);
 	if (personIds.length) personCollection.delete(personIds);
+	const chargeIds = chargeCollection.toArray
+		.filter((charge) => charge.billId === billId)
+		.map((charge) => charge.id);
+	if (chargeIds.length) chargeCollection.delete(chargeIds);
 	billCollection.delete(billId);
 }
