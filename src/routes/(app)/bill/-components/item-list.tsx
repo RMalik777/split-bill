@@ -19,7 +19,7 @@ import {
 	ItemTitle,
 } from "#/lib/components/ui/item";
 import { formatRupiah } from "#/lib/function/format";
-import { getAssignments, getItemPeople } from "#/lib/function/split";
+import { getAssignments, getItemPeople, getItemTotal } from "#/lib/function/split";
 
 import type { Item } from "#/lib/types/item";
 import type { Person } from "#/lib/types/person";
@@ -76,6 +76,8 @@ function ItemRow({
 	const assigned = new Set(getItemPeople(item));
 	const names = people.filter((person) => assigned.has(person.id)).map((person) => person.name);
 	const unassignedUnits = getAssignments(item).filter((unit) => !unit.length).length;
+	// Add-ons on no unit cost nothing, and a blank name has nothing to show.
+	const addOns = (item.addOns ?? []).filter((addOn) => addOn.units.length && addOn.name);
 
 	return (
 		<ItemRoot
@@ -88,7 +90,7 @@ function ItemRow({
 			<ItemContent className="min-w-0">
 				<ItemTitle className="w-full justify-between">
 					<span className="truncate">{item.name}</span>
-					<span className="tabular-nums">{formatRupiah(item.price * item.amount)}</span>
+					<span className="tabular-nums">{formatRupiah(getItemTotal(item))}</span>
 				</ItemTitle>
 				<ItemDescription className="flex items-center justify-between gap-2">
 					{names.length ? (
@@ -102,6 +104,11 @@ function ItemRow({
 						</span>
 					)}
 				</ItemDescription>
+				{addOns.length > 0 && (
+					<ItemDescription className="truncate">
+						{addOns.map((addOn) => `+ ${addOn.name}`).join(", ")}
+					</ItemDescription>
+				)}
 				{names.length > 0 && unassignedUnits > 0 && (
 					<Badge variant="destructive">
 						{unassignedUnits}/{item.amount} units unassigned

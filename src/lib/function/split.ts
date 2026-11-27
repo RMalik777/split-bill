@@ -1,11 +1,45 @@
 import { itemCollection } from "#/lib/server/storage/table";
 
 import type { Charge } from "#/lib/types/charge";
-import type { Item } from "#/lib/types/item";
+import type { AddOn, Item } from "#/lib/types/item";
 
 /** One entry per unit of the item, padded with empty lists or cut to `amount`. */
 export function getAssignments(item: Pick<Item, "amount" | "assignments">): string[][] {
 	return Array.from({ length: item.amount }, (_, index) => item.assignments?.[index] ?? []);
+}
+
+/** The add-ons on one unit of the item. */
+export function getUnitAddOns(item: Pick<Item, "addOns">, index: number): AddOn[] {
+	return item.addOns?.filter((addOn) => addOn.units.includes(index)) ?? [];
+}
+
+/** What one unit costs: the item price plus the add-ons on that unit. */
+export function getUnitPrice(item: Pick<Item, "price" | "addOns">, index: number): number {
+	return getUnitAddOns(item, index).reduce((sum, addOn) => sum + addOn.price, item.price);
+}
+
+/** What the whole item costs, add-ons included. */
+export function getItemTotal(item: Pick<Item, "amount" | "price" | "addOns">): number {
+	let total = 0;
+	for (let index = 0; index < item.amount; index++) total += getUnitPrice(item, index);
+	return total;
+}
+
+/**
+ * The per-unit data of the item for a new amount: one assignment list per unit,
+ * and add-ons without the units that no longer exist.
+ */
+export function resizeItem(
+	item: Pick<Item, "assignments" | "addOns">,
+	amount: number,
+): Pick<Item, "assignments" | "addOns"> {
+	return {
+		assignments: getAssignments({ ...item, amount }),
+		addOns: item.addOns?.map((addOn) => ({
+			...addOn,
+			units: addOn.units.filter((index) => index < amount),
+		})),
+	};
 }
 
 export function saveAssignments(itemId: string, assignments: string[][]) {
@@ -19,20 +53,24 @@ export function getItemPeople(item: Item): string[] {
 	return [...new Set(getAssignments(item).flat())];
 }
 
+/** The fields that decide what an item costs and who pays for it. */
+type ItemCost = Pick<Item, "amount" | "price" | "assignments" | "addOns">;
+
 /** Each unit's price is split equally between the people assigned to it. */
-export function computeShares(items: Pick<Item, "amount" | "price" | "assignments">[]): {
+export function computeShares(items: ItemCost[]): {
 	shares: Map<string, number>;
 	unassigned: number;
 } {
 	const shares = new Map<string, number>();
 	let unassigned = 0;
 	for (const item of items) {
-		for (const personIds of getAssignments(item)) {
+		for (const [index, personIds] of getAssignments(item).entries()) {
+			const price = getUnitPrice(item, index);
 			if (!personIds.length) {
-				unassigned += item.price;
+				unassigned += price;
 				continue;
 			}
-			const share = item.price / personIds.length;
+			const share = price / personIds.length;
 			for (const id of personIds) shares.set(id, (shares.get(id) ?? 0) + share);
 		}
 	}
@@ -42,7 +80,7 @@ export function computeShares(items: Pick<Item, "amount" | "price" | "assignment
 export type PersonItemLine = {
 	item: Item;
 	/** The units of the item this person pays for, with how many people share each. */
-	units: { index: number; sharedBy: number }[];
+	units: { index: number; sharedBy: number; addOns: AddOn[] }[];
 	amount: number;
 };
 
@@ -51,18 +89,23 @@ export function getPersonItemLines(items: Item[], personId: string): PersonItemL
 	const lines: PersonItemLine[] = [];
 	for (const item of items) {
 		const units = getAssignments(item).flatMap((personIds, index) =>
-			personIds.includes(personId) ? [{ index, sharedBy: personIds.length }] : [],
+			personIds.includes(personId)
+				? [{ index, sharedBy: personIds.length, addOns: getUnitAddOns(item, index) }]
+				: [],
 		);
 		if (!units.length) continue;
-		const amount = units.reduce((sum, unit) => sum + item.price / unit.sharedBy, 0);
+		const amount = units.reduce(
+			(sum, unit) => sum + getUnitPrice(item, unit.index) / unit.sharedBy,
+			0,
+		);
 		lines.push({ item, units, amount });
 	}
 	return lines;
 }
 
 /** What the items of the bill cost before charges. */
-export function getSubtotal(items: Pick<Item, "amount" | "price">[]): number {
-	return items.reduce((sum, item) => sum + item.price * item.amount, 0);
+export function getSubtotal(items: Pick<Item, "amount" | "price" | "addOns">[]): number {
+	return items.reduce((sum, item) => sum + getItemTotal(item), 0);
 }
 
 /** The charge in rupiah. A percent charge is taken from the item subtotal. */
@@ -77,7 +120,7 @@ export function getChargeAmount(charge: Pick<Charge, "kind" | "value">, subtotal
  */
 export function splitCharge(
 	charge: Pick<Charge, "kind" | "value" | "split">,
-	items: Pick<Item, "amount" | "price" | "assignments">[],
+	items: ItemCost[],
 	personIds: string[],
 ): { amount: number; shares: Map<string, number>; unassigned: number } {
 	const subtotal = getSubtotal(items);
@@ -98,7 +141,7 @@ export function splitCharge(
 
 /** What each person pays for items and charges together. */
 export function computeBillShares(
-	items: Pick<Item, "amount" | "price" | "assignments">[],
+	items: ItemCost[],
 	charges: Pick<Charge, "kind" | "value" | "split">[],
 	personIds: string[],
 ): { shares: Map<string, number>; unassigned: number; total: number } {

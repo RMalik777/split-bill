@@ -200,24 +200,36 @@ function ItemLines({
 	);
 }
 
-/**
- * How the person shares the item with others. A single-unit item gets one line,
- * "Shared by 3"; an item with several units gets a bullet per shared unit.
- * Nothing when they pay alone for every unit they are on: the count says it all.
- */
+function describeUnit(unit: PersonItemLine["units"][number]): string | undefined {
+	const parts: string[] = [];
+	if (unit.addOns.length) {
+		parts.push(unit.addOns.map((addOn) => `+ ${addOn.name || "Add-on"}`).join(", "));
+	}
+	if (unit.sharedBy > 1) parts.push(`shared by ${unit.sharedBy}`);
+	return parts.length ? parts.join(", ") : undefined;
+}
+
 function SharingNotes({ line: { item, units } }: Readonly<{ line: PersonItemLine }>) {
-	const shared = units.filter((unit) => unit.sharedBy > 1);
-	if (!shared.length) return null;
+	const notes = units.flatMap((unit) => {
+		const note = describeUnit(unit);
+		return note ? [{ index: unit.index, note }] : [];
+	});
+	if (!notes.length) return null;
 
 	if (item.amount === 1) {
-		return <span className="text-xs text-muted-foreground">Shared by {shared[0]?.sharedBy}</span>;
+		const note = notes[0]?.note ?? "";
+		return (
+			<span className="text-xs text-muted-foreground">
+				{note.charAt(0).toUpperCase() + note.slice(1)}
+			</span>
+		);
 	}
 
 	return (
 		<ul className="list-inside list-disc text-xs text-muted-foreground">
-			{shared.map((unit) => (
-				<li key={unit.index}>
-					Unit {unit.index + 1} shared by {unit.sharedBy}
+			{notes.map(({ index, note }) => (
+				<li key={index}>
+					Unit {index + 1} {note}
 				</li>
 			))}
 		</ul>

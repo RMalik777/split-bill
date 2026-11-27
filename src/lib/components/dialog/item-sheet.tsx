@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { AddOns } from "#/lib/components/dialog/add-ons";
 import { ConfirmDeleteDialog } from "#/lib/components/dialog/confirm-delete";
 import { ResponsiveDialog } from "#/lib/components/responsive-dialog";
 import { Badge } from "#/lib/components/ui/badge";
@@ -44,7 +45,15 @@ import {
 import { Separator } from "#/lib/components/ui/separator";
 import { ToggleGroup, ToggleGroupItem } from "#/lib/components/ui/toggle-group";
 import { formatRupiah, formatRupiahInput, parseRupiahInput } from "#/lib/function/format";
-import { computeShares, getAssignments, saveAssignments } from "#/lib/function/split";
+import {
+	computeShares,
+	getAssignments,
+	getItemTotal,
+	getUnitAddOns,
+	getUnitPrice,
+	resizeItem,
+	saveAssignments,
+} from "#/lib/function/split";
 import { itemCollection } from "#/lib/server/storage/table";
 
 import type { Item } from "#/lib/types/item";
@@ -77,7 +86,7 @@ export function ItemSheet({ open, onOpenChange, item, people }: Readonly<ItemShe
 				open={open && item !== undefined}
 				onOpenChange={onOpenChange}
 				title={shown.name || "Item"}
-				description={`${shown.amount} × ${formatRupiah(shown.price)} = ${formatRupiah(shown.amount * shown.price)}`}
+				description={describeCost(shown)}
 				dialogClassName="sm:max-w-md"
 				footer={
 					<>
@@ -99,6 +108,7 @@ export function ItemSheet({ open, onOpenChange, item, people }: Readonly<ItemShe
 			>
 				<div className="flex flex-col gap-4">
 					<DetailsFields item={shown} />
+					<AddOns item={shown} />
 					<Separator />
 					<WhoPays item={shown} people={people} />
 				</div>
@@ -117,13 +127,19 @@ export function ItemSheet({ open, onOpenChange, item, people }: Readonly<ItemShe
 	);
 }
 
+/** "2 × Rp 8.000 = Rp 16.000", with the add-ons in between when there are any. */
+function describeCost(item: Item): string {
+	const base = item.amount * item.price;
+	const total = getItemTotal(item);
+	const extra = total > base ? ` + ${formatRupiah(total - base)} add-ons` : "";
+	return `${item.amount} × ${formatRupiah(item.price)}${extra} = ${formatRupiah(total)}`;
+}
+
 function updateItem(item: Item, patch: Partial<Pick<Item, "name" | "amount" | "price">>) {
 	itemCollection.update(item.id, (draft) => {
 		Object.assign(draft, patch);
-		// Keep one assignment list per unit when the amount changes.
-		if (patch.amount !== undefined) {
-			draft.assignments = getAssignments({ ...item, amount: patch.amount });
-		}
+		// Keep the per-unit data in step with the amount.
+		if (patch.amount !== undefined) Object.assign(draft, resizeItem(item, patch.amount));
 	});
 }
 
@@ -375,10 +391,18 @@ function UnitSplit({
 						// Units have no identity beyond their position.
 						<li key={index} className="flex flex-col gap-2">
 							<div className="flex justify-between gap-4">
-								<span className="font-medium">Unit {index + 1}</span>
+								<span className="min-w-0">
+									<span className="font-medium">Unit {index + 1}</span>
+									{getUnitAddOns(item, index).map((addOn) => (
+										<span key={addOn.id} className="text-muted-foreground">
+											{" "}
+											+ {addOn.name || "Add-on"}
+										</span>
+									))}
+								</span>
 								<span className="text-muted-foreground tabular-nums">
 									{unit.length
-										? `${formatRupiah(item.price / unit.length)}${unit.length > 1 ? " each" : ""}`
+										? `${formatRupiah(getUnitPrice(item, index) / unit.length)}${unit.length > 1 ? " each" : ""}`
 										: "Unassigned"}
 								</span>
 							</div>
