@@ -1,4 +1,6 @@
-import { createAI } from "agents/models/ai-sdk";
+import { createGoogle } from "@ai-sdk/google";
 import { env } from "cloudflare:workers";
 
-export const ai = createAI({ binding: env.AI });
+export const google = createGoogle({
+	apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY,
+});
