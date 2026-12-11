@@ -34,15 +34,22 @@ export type ChargeDraft = {
 	kind: ChargeKind;
 	valueText: string;
 	split: ChargeSplit;
+	discount: boolean;
 };
 
 export type ChargeErrors = Partial<Record<"name" | "value", string>>;
 
-const NAME_PRESETS = ["Tax", "Service", "Tip"];
+const CHARGE_PRESETS = ["Tax", "Service", "Tip"];
+const DISCOUNT_PRESETS = ["Discount", "Promo", "Voucher"];
 
 const SPLIT_HELP: Record<ChargeSplit, string> = {
 	equal: "Everyone on the bill pays the same part.",
 	proportional: "Each person pays in line with what they ordered.",
+};
+
+const DISCOUNT_SPLIT_HELP: Record<ChargeSplit, string> = {
+	equal: "Everyone on the bill gets the same part.",
+	proportional: "Each person gets a part in line with what they ordered.",
 };
 
 function formatValue(kind: ChargeKind, value: number): string {
@@ -62,6 +69,7 @@ export function toChargeDraft(charge?: Charge): ChargeDraft {
 		kind,
 		valueText: charge ? formatValue(kind, charge.value) : "",
 		split: charge?.split ?? "proportional",
+		discount: charge?.discount ?? false,
 	};
 }
 
@@ -75,6 +83,7 @@ export function validateChargeDraft(draft: ChargeDraft): {
 		kind: draft.kind,
 		value: parseChargeValue(draft.kind, draft.valueText),
 		split: draft.split,
+		discount: draft.discount,
 	});
 	if (result.success) return { values: result.data, errors: {} };
 
@@ -87,7 +96,7 @@ export function validateChargeDraft(draft: ChargeDraft): {
 }
 
 /**
- * Name, value and split of a charge. Controlled: the parent keeps the draft
+ * Charge or discount, name, value and split of a charge. Controlled: the parent keeps the draft
  * and decides when to save it.
  */
 export function ChargeFields({
@@ -104,9 +113,28 @@ export function ChargeFields({
 	autoFocus?: boolean;
 }>) {
 	const set = (patch: Partial<ChargeDraft>) => onChange({ ...draft, ...patch });
+	const presets = draft.discount ? DISCOUNT_PRESETS : CHARGE_PRESETS;
 
 	return (
 		<FieldGroup className="gap-4">
+			<ToggleGroup
+				variant="outline"
+				spacing={0}
+				className="w-full"
+				value={[draft.discount ? "discount" : "charge"]}
+				aria-label="Adds to or lowers the bill"
+				onValueChange={(next) => {
+					if (next[0]) set({ discount: next[0] === "discount" });
+				}}
+			>
+				<ToggleGroupItem value="charge" className="flex-1">
+					Charge
+				</ToggleGroupItem>
+				<ToggleGroupItem value="discount" className="flex-1">
+					Discount
+				</ToggleGroupItem>
+			</ToggleGroup>
+
 			<Field data-invalid={!!errors.name}>
 				<FieldLabel htmlFor={`${idPrefix}-name`}>Name</FieldLabel>
 				<Input
@@ -121,13 +149,13 @@ export function ChargeFields({
 					variant="outline"
 					size="sm"
 					spacing={1}
-					value={NAME_PRESETS.includes(draft.name) ? [draft.name] : []}
-					aria-label="Common charges"
+					value={presets.includes(draft.name) ? [draft.name] : []}
+					aria-label={draft.discount ? "Common discounts" : "Common charges"}
 					onValueChange={(next) => {
 						if (next[0]) set({ name: next[0] });
 					}}
 				>
-					{NAME_PRESETS.map((name) => (
+					{presets.map((name) => (
 						<ToggleGroupItem key={name} value={name}>
 							{name}
 						</ToggleGroupItem>
@@ -215,7 +243,9 @@ export function ChargeFields({
 						Equally
 					</ToggleGroupItem>
 				</ToggleGroup>
-				<FieldDescription>{SPLIT_HELP[draft.split]}</FieldDescription>
+				<FieldDescription>
+					{(draft.discount ? DISCOUNT_SPLIT_HELP : SPLIT_HELP)[draft.split]}
+				</FieldDescription>
 			</FieldSet>
 		</FieldGroup>
 	);

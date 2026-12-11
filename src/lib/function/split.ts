@@ -108,9 +108,15 @@ export function getSubtotal(items: Pick<Item, "amount" | "price" | "addOns">[]):
 	return items.reduce((sum, item) => sum + getItemTotal(item), 0);
 }
 
-/** The charge in rupiah. A percent charge is taken from the item subtotal. */
-export function getChargeAmount(charge: Pick<Charge, "kind" | "value">, subtotal: number): number {
-	return charge.kind === "percent" ? (subtotal * charge.value) / 100 : charge.value;
+/**
+ * The charge in rupiah. A percent charge is taken from the item subtotal. A discount is negative, so adding it to a total lowers the total.
+ */
+export function getChargeAmount(
+	charge: Pick<Charge, "kind" | "value" | "discount">,
+	subtotal: number,
+): number {
+	const amount = charge.kind === "percent" ? (subtotal * charge.value) / 100 : charge.value;
+	return charge.discount ? -amount : amount;
 }
 
 /**
@@ -119,7 +125,7 @@ export function getChargeAmount(charge: Pick<Charge, "kind" | "value">, subtotal
  * part that matches unassigned items stays unassigned.
  */
 export function splitCharge(
-	charge: Pick<Charge, "kind" | "value" | "split">,
+	charge: Pick<Charge, "kind" | "value" | "split" | "discount">,
 	items: ItemCost[],
 	personIds: string[],
 ): { amount: number; shares: Map<string, number>; unassigned: number } {
@@ -142,7 +148,7 @@ export function splitCharge(
 /** What each person pays for items and charges together. */
 export function computeBillShares(
 	items: ItemCost[],
-	charges: Pick<Charge, "kind" | "value" | "split">[],
+	charges: Pick<Charge, "kind" | "value" | "split" | "discount">[],
 	personIds: string[],
 ): { shares: Map<string, number>; unassigned: number; total: number } {
 	const itemShares = computeShares(items);
@@ -160,7 +166,10 @@ export function computeBillShares(
 
 export type PersonChargeLine = { charge: Charge; amount: number };
 
-/** What one person pays of each charge. Charges they pay nothing of are left out. */
+/**
+ * What one person pays of each charge, negative for a discount. Charges they
+ * pay nothing of are left out.
+ */
 export function getPersonChargeLines(
 	charges: Charge[],
 	items: Item[],
@@ -169,6 +178,6 @@ export function getPersonChargeLines(
 ): PersonChargeLine[] {
 	return charges.flatMap((charge) => {
 		const amount = splitCharge(charge, items, personIds).shares.get(personId) ?? 0;
-		return amount > 0 ? [{ charge, amount }] : [];
+		return amount !== 0 ? [{ charge, amount }] : [];
 	});
 }

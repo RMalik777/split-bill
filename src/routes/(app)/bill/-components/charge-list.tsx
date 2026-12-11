@@ -76,7 +76,7 @@ export function ChargeList({ charges, items, people }: Readonly<ChargeListProps>
 			) : (
 				<Empty className="border border-dashed p-4">
 					<EmptyHeader>
-						<EmptyDescription>No tax, service or tip.</EmptyDescription>
+						<EmptyDescription>No tax, service, tip or discount.</EmptyDescription>
 					</EmptyHeader>
 				</Empty>
 			)}

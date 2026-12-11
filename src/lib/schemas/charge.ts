@@ -10,6 +10,7 @@ export const chargeFormSchema = z
 		kind: z.enum(["fixed", "percent"]),
 		value: z.number({ error: "Value is required." }).min(0, "Value cannot be negative."),
 		split: z.enum(["equal", "proportional"]),
+		discount: z.boolean(),
 	})
 	.refine((charge) => charge.kind === "fixed" || charge.value <= 100, {
 		path: ["value"],

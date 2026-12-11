@@ -107,7 +107,10 @@ function EditFields({ charge }: Readonly<{ charge: Charge }>) {
 	const change = (next: ChargeDraft) => {
 		setDraft(next);
 		const check = validateChargeDraft(next);
-		const patch: Parameters<typeof updateCharge>[1] = { split: next.split };
+		const patch: Parameters<typeof updateCharge>[1] = {
+			split: next.split,
+			discount: next.discount,
+		};
 		if (!check.errors.name) patch.name = next.name.trim();
 		if (!check.errors.value) {
 			patch.kind = next.kind;
@@ -132,10 +135,10 @@ function WhoPays({
 
 	return (
 		<div className="flex flex-col gap-2">
-			<h3 className="text-sm font-medium">Who pays</h3>
+			<h3 className="text-sm font-medium">{charge.discount ? "Who gets it" : "Who pays"}</h3>
 			<ul className="flex flex-col gap-1">
 				{people
-					.filter((person) => (shares.get(person.id) ?? 0) > 0)
+					.filter((person) => (shares.get(person.id) ?? 0) !== 0)
 					.map((person) => (
 						<li key={person.id} className="flex justify-between gap-4">
 							<span className="truncate">{person.name}</span>
@@ -144,7 +147,7 @@ function WhoPays({
 							</span>
 						</li>
 					))}
-				{unassigned > 0 && (
+				{unassigned !== 0 && (
 					<li className="flex justify-between gap-4 text-muted-foreground">
 						<span>
 							Unassigned

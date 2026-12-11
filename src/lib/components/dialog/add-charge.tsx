@@ -26,7 +26,7 @@ export function AddChargeDialog({ billId }: Readonly<{ billId: string }>) {
 				open={open}
 				onOpenChange={setOpen}
 				title="Add charge"
-				description="Tax, service, a tip, or any other cost that is not an item."
+				description="Tax, service, a tip or a discount: anything on the bill that is not an item."
 				dialogClassName="sm:max-w-md"
 				footer={
 					<>

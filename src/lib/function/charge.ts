@@ -9,7 +9,7 @@ export function addCharge(billId: string, values: ChargeFormValues) {
 
 export function updateCharge(
 	chargeId: string,
-	patch: Partial<Pick<Charge, "name" | "kind" | "value" | "split">>,
+	patch: Partial<Pick<Charge, "name" | "kind" | "value" | "split" | "discount">>,
 ) {
 	chargeCollection.update(chargeId, (draft) => {
 		Object.assign(draft, patch);

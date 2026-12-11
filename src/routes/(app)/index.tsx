@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
 	CameraIcon,
 	ImageUpIcon,
+	LoaderCircleIcon,
 	PencilLineIcon,
 	ReceiptTextIcon,
 	ScanLineIcon,
@@ -19,8 +20,9 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#/lib/components/ui/empty";
-import { FieldSeparator } from "#/lib/components/ui/field";
+import { FieldError, FieldSeparator } from "#/lib/components/ui/field";
 import { createBill } from "#/lib/function/bill";
+import { EmptyReceiptError, useScanReceipt } from "#/lib/hooks/use-scan-receipt";
 
 export const Route = createFileRoute("/(app)/")({
 	component: UploadPage,
@@ -32,6 +34,12 @@ function UploadPage() {
 	const [cameraOpen, setCameraOpen] = useState(false);
 	const [receipt, setReceipt] = useState<File | null>(null);
 	const previewUrl = useObjectUrl(receipt);
+	const scanMutation = useScanReceipt();
+
+	function selectReceipt(file: File | null) {
+		scanMutation.reset();
+		setReceipt(file);
+	}
 
 	return (
 		<div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-8">
@@ -53,7 +61,7 @@ function UploadPage() {
 							size="icon"
 							className="absolute top-2 right-2"
 							aria-label="Remove photo"
-							onClick={() => setReceipt(null)}
+							onClick={() => selectReceipt(null)}
 						>
 							<XIcon />
 						</Button>
@@ -90,16 +98,31 @@ function UploadPage() {
 						aria-label="Receipt photo"
 						onChange={(event) => {
 							const file = event.target.files?.[0];
-							if (file) setReceipt(file);
+							if (file) selectReceipt(file);
 							// Lets the same file be picked again after it is removed.
 							event.target.value = "";
 						}}
 					/>
-					{/* TODO: send the photo to the AI parser, then create the bill with its items. */}
-					<Button size="lg" className="w-full" disabled>
-						<ScanLineIcon data-icon="inline-start" />
-						Scan receipt
+					<Button
+						size="lg"
+						className="w-full"
+						disabled={!receipt || scanMutation.isPending}
+						onClick={() => receipt && scanMutation.mutate(receipt)}
+					>
+						{scanMutation.isPending ? (
+							<LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+						) : (
+							<ScanLineIcon data-icon="inline-start" />
+						)}
+						{scanMutation.isPending ? "Reading receipt…" : "Scan receipt"}
 					</Button>
+					{scanMutation.isError && (
+						<FieldError>
+							{scanMutation.error instanceof EmptyReceiptError
+								? scanMutation.error.message
+								: "Could not read the receipt. Try again, or add the items manually."}
+						</FieldError>
+					)}
 				</EmptyContent>
 			</Empty>
 
@@ -116,7 +139,7 @@ function UploadPage() {
 				Add items manually
 			</Button>
 
-			<CameraCapture open={cameraOpen} onOpenChange={setCameraOpen} onCapture={setReceipt} />
+			<CameraCapture open={cameraOpen} onOpenChange={setCameraOpen} onCapture={selectReceipt} />
 		</div>
 	);
 }
