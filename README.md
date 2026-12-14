@@ -42,15 +42,14 @@ pnpm check
 
 ## Deploy to Cloudflare Workers
 
-This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
+This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `cloudflare.config.ts`:
 
-1. Install Wrangler: `npm install -g wrangler`
-2. Authenticate: `wrangler login`
-3. Deploy: `npx wrangler deploy`
+1. Authenticate: `pnpm exec cf auth login`
+2. Deploy: `pnpm run deploy`
 
-For production env vars, run `wrangler secret put MY_VAR` for each secret listed in `.env.example`. Public (non-secret) vars go in `wrangler.jsonc` under `vars`.
+Every variable that the Worker reads from `cloudflare:workers` must be declared under `worker.env` in `cloudflare.config.ts`. Use `bindings.secret()` for secrets and `bindings.text()` for public values. To set a production secret, run `pnpm exec cf workers secrets update MY_VAR --worker split-bill`.
 
-KV, D1, R2, and Durable Object bindings are configured in `wrangler.jsonc` — see https://developers.cloudflare.com/workers/wrangler/configuration/.
+KV, D1, R2, and Durable Object bindings also go in `cloudflare.config.ts` — see https://developers.cloudflare.com/cf/projects/cloudflare-config/.
 
 ## Shadcn
 
