@@ -14,6 +14,8 @@ export const env = createEnv({
 
 	client: {
 		VITE_APP_TITLE: z.string().min(1).optional(),
+		/** The public site key of the Turnstile widget that guards receipt scans. */
+		VITE_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
 	},
 
 	/**

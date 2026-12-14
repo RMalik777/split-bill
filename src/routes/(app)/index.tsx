@@ -9,6 +9,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "cn";
 
 import { CameraCapture } from "#/lib/components/dialog/camera-capture";
 import { Button } from "#/lib/components/ui/button";
@@ -21,8 +22,10 @@ import {
 	EmptyTitle,
 } from "#/lib/components/ui/empty";
 import { FieldError, FieldSeparator } from "#/lib/components/ui/field";
+import { TURNSTILE_ACTION } from "#/lib/const/turnstile";
 import { createBill } from "#/lib/function/bill";
 import { EmptyReceiptError, useScanReceipt } from "#/lib/hooks/use-scan-receipt";
+import { TurnstileError, useTurnstile } from "#/lib/hooks/use-turnstile";
 
 export const Route = createFileRoute("/(app)/")({
 	component: UploadPage,
@@ -34,11 +37,14 @@ function UploadPage() {
 	const [cameraOpen, setCameraOpen] = useState(false);
 	const [receipt, setReceipt] = useState<File | null>(null);
 	const previewUrl = useObjectUrl(receipt);
-	const scanMutation = useScanReceipt();
+	const turnstile = useTurnstile(TURNSTILE_ACTION.scanReceipt);
+	const scanMutation = useScanReceipt(turnstile);
 
 	function selectReceipt(file: File | null) {
 		scanMutation.reset();
 		setReceipt(file);
+		// Verifies the browser now, so the scan does not have to wait for it.
+		if (file) turnstile.prepare();
 	}
 
 	return (
@@ -114,11 +120,24 @@ function UploadPage() {
 						) : (
 							<ScanLineIcon data-icon="inline-start" />
 						)}
-						{scanMutation.isPending ? "Reading receipt…" : "Scan receipt"}
+						{scanMutation.isPending
+							? turnstile.verifying
+								? "Verifying…"
+								: "Reading receipt…"
+							: "Scan receipt"}
 					</Button>
+					{/*
+					 * Turnstile shows a check here only when it needs the visitor to interact.
+					 * Until then the box has no height, and the negative margin removes its gap.
+					 */}
+					<div
+						ref={turnstile.containerRef}
+						className={cn("w-full", !turnstile.visible && "-mt-2.5")}
+					/>
 					{scanMutation.isError && (
 						<FieldError>
-							{scanMutation.error instanceof EmptyReceiptError
+							{scanMutation.error instanceof EmptyReceiptError ||
+							scanMutation.error instanceof TurnstileError
 								? scanMutation.error.message
 								: "Could not read the receipt. Try again, or add the items manually."}
 						</FieldError>
