@@ -3,7 +3,7 @@ import { bindings, defineConfig } from "cf/config";
 export default defineConfig({
 	worker: {
 		name: "split-bill",
-		compatibilityDate: "2026-12-14",
+		compatibilityDate: "2026-12-10",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint: "@tanstack/react-start/server-entry",
 		env: {
